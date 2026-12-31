@@ -93,6 +93,7 @@ The flush runs on app start, on a 60-second timer while the app is open, when th
 | Variable | Value |
 |---|---|
 | `EXPO_PUBLIC_API_URL` | `https://` address of the API, built into the app |
+| `KYROS_APK_ABIS` | optional; `arm64-v8a` makes a smaller APK for current phones only |
 | `KYROS_KEYSTORE_DIR` | private folder outside the repository for the signing key, made on first use |
 
 The result is `dist/kyros.apk`. **Back up the key folder.** Android only installs an update over an existing app when both are signed with the same key.

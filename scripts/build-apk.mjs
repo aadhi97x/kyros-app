@@ -54,7 +54,13 @@ try {
 run(
   // The full path, because Windows may not look in the current folder.
   windows ? `"${path.join(androidDir, 'gradlew.bat')}"` : './gradlew',
-  ['assembleRelease', '-PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64', '--no-daemon'],
+  [
+    'assembleRelease',
+    `-PreactNativeArchitectures=${process.env.KYROS_APK_ABIS ?? 'arm64-v8a,armeabi-v7a,x86_64'}`,
+    // Compresses the native code. The APK is shared as a file, so its size counts.
+    '-Pexpo.useLegacyPackaging=true',
+    '--no-daemon',
+  ],
   androidDir,
 );
 
