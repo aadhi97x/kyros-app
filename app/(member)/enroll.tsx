@@ -5,8 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/api/client';
 import type {
   ClubDetail,
+  EnrollmentCreated,
   EnrollmentDecision,
   PlayerProfile,
+  WaitlistJoined,
 } from '@/api/types';
 import { Badge, Button, Card, ErrorState, Loading } from '@/ui/components';
 import { colors, formatInr, radius, s, spacing } from '@/ui/theme';
@@ -55,7 +57,7 @@ export default function EnrollScreen() {
 
   const enroll = useMutation({
     mutationFn: (usePartPayment: boolean) =>
-      api.post<{ membershipId: string; totalPaise: number; instalmentCount: number }>(
+      api.post<EnrollmentCreated>(
         '/api/v1/enrollment',
         {
           playerProfileId,
@@ -72,7 +74,7 @@ export default function EnrollScreen() {
 
   const joinWaitlist = useMutation({
     mutationFn: () =>
-      api.post<{ position: number; message: string }>('/api/v1/enrollment/waitlist', {
+      api.post<WaitlistJoined>('/api/v1/enrollment/waitlist', {
         playerProfileId,
         clubId: params.clubId,
         batchId,

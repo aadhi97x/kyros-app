@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { api, ApiError } from '@/api/client';
-import type { AuthSession } from '@/api/types';
+import type { AuthSession, LoginNeedsVerification } from '@/api/types';
 import { useSession } from '@/state/session';
 import { Button } from '@/ui/components';
 import { colors, s, spacing } from '@/ui/theme';
@@ -18,9 +18,11 @@ export default function SignInScreen() {
     setBusy(true);
     setError(null);
     try {
-      const result = await api.post<
-        AuthSession | { requiresVerification: true; devCode?: string }
-      >('/api/v1/auth/login', { phone, password }, true);
+      const result = await api.post<AuthSession | LoginNeedsVerification>(
+        '/api/v1/auth/login',
+        { phone, password },
+        true,
+      );
 
       if ('requiresVerification' in result) {
         router.push({ pathname: '/(auth)/verify', params: { phone, purpose: 'signup' } });

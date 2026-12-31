@@ -10,32 +10,12 @@
  */
 
 import { getTokens, setTokens, clearTokens } from './tokens';
+import type { ApiErrorCode as ServerErrorCode, AuthTokens } from './types';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
 
-export type ApiErrorCode =
-  | 'BAD_REQUEST'
-  | 'VALIDATION_FAILED'
-  | 'UNAUTHENTICATED'
-  | 'TOKEN_EXPIRED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'CONFLICT'
-  | 'RATE_LIMITED'
-  | 'OTP_INVALID'
-  | 'OTP_EXPIRED'
-  | 'OTP_ATTEMPTS_EXCEEDED'
-  | 'CONSENT_REQUIRED'
-  | 'CONSENT_WITHDRAWN'
-  | 'ENROLLMENT_STEP_INVALID'
-  | 'BATCH_AT_CAPACITY'
-  | 'WAITLIST_FULL'
-  | 'PAYMENT_FAILED'
-  | 'POLICY_VIOLATION'
-  | 'SLOT_UNAVAILABLE'
-  | 'CONFIG_INVALID'
-  | 'INTERNAL'
-  | 'NETWORK';
+/** The server's error codes, plus one for never having reached it. */
+export type ApiErrorCode = ServerErrorCode | 'NETWORK';
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode;
@@ -107,9 +87,7 @@ async function refreshAccessToken(): Promise<boolean> {
         return false;
       }
 
-      const payload = (await response.json()) as {
-        data: { accessToken: string; refreshToken: string };
-      };
+      const payload = (await response.json()) as { data: AuthTokens };
       await setTokens(payload.data);
       return true;
     } catch {

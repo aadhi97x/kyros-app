@@ -9,7 +9,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { clearTokens, getTokens, setTokens } from '@/api/tokens';
-import type { AuthAccount, AuthSession } from '@/api/types';
+import type { AuthAccount, AuthSession, MyClub } from '@/api/types';
 
 interface SessionValue {
   account: AuthAccount | null;
@@ -38,7 +38,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // `/clubs` doubles as a cheap "who am I, and what can I administer"
       // probe: it is authenticated, small, and tells us whether to show the
       // club-side tabs.
-      const clubs = await api.get<Array<{ id: string; access: string }>>('/api/v1/clubs');
+      const clubs = await api.get<MyClub[]>('/api/v1/clubs');
       setAccount((previous) =>
         previous
           ? { ...previous, role: clubs.length > 0 ? previous.role : previous.role }

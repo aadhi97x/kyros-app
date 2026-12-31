@@ -4,12 +4,11 @@ import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { api, ApiError } from '@/api/client';
-import type { CoachSession } from '@/api/types';
+import type { AttendanceMark, CheckInResult, CoachSession } from '@/api/types';
 import {
   enqueueMark,
   flush,
   pendingForSession,
-  type AttendanceMark,
 } from '@/offline/attendance-queue';
 import { Button, Card, ErrorState, Loading, OfflineBanner } from '@/ui/components';
 import { colors, radius, s, spacing } from '@/ui/theme';
@@ -97,7 +96,7 @@ export default function SessionScreen() {
         accuracy: Location.Accuracy.Balanced,
       });
 
-      const result = await api.post<{ accepted: boolean; distanceM: number; flagged: boolean }>(
+      const result = await api.post<CheckInResult>(
         '/api/v1/coach/check-in',
         {
           sessionId: session.data.id,

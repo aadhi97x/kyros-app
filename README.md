@@ -61,6 +61,18 @@ src/
   ui/            theme + shared components
 ```
 
+## API types
+
+`src/api/contract.ts` is a copy of `src/contract/index.ts` in kyros-web, and every type in `src/api/types.ts` comes from it. After changing the contract there, run this with both repositories side by side:
+
+```bash
+npm run contract:sync
+```
+
+If the change breaks a screen, `npm run typecheck` says where. Set `KYROS_WEB_DIR` if kyros-web is not at `../kyros-web`.
+
+CI checks that the copy is current only when the repository has a `KYROS_WEB_READ_TOKEN` secret: a fine-grained GitHub token with read-only access to the contents of kyros-web.
+
 ## The offline attendance queue
 
 Spec 4.3: attendance must work with no connectivity, because Indian ground conditions demand it. The design assumption in `src/offline/attendance-queue.ts` is that the coach's phone has **no usable connection for the entire session** and gets one on the drive home:
@@ -85,4 +97,6 @@ The flush runs on app start, on a 60-second timer while the app is open, when th
 |---|---|
 | `npx expo start` | Development server (press `a` / `i` / `w` for a target) |
 | `npm run verify` | Typecheck + lint + tests |
+| `npm run contract:sync` | Copy the API contract from kyros-web |
+| `npm run contract:check` | Fail if that copy is out of date |
 | `npx expo prebuild` | Generate native projects (`android/`, `ios/` are git-ignored; regenerate, don't commit) |

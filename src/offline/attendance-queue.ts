@@ -25,10 +25,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { api, ApiError } from '@/api/client';
+import type { AttendanceMark, AttendanceSyncResult } from '@/api/types';
 
 const QUEUE_KEY = 'kyros.attendanceQueue.v1';
-
-export type AttendanceMark = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
 
 export interface QueuedMark {
   clientMutationId: string;
@@ -39,14 +38,6 @@ export interface QueuedMark {
   /** Retry count, so a persistently failing item can be surfaced to the coach. */
   attempts: number;
   lastError?: string;
-}
-
-interface SyncResponse {
-  applied: number;
-  duplicates: number;
-  superseded: number;
-  rejected: Array<{ clientMutationId: string; reason: string }>;
-  acknowledgedMutationIds: string[];
 }
 
 export interface FlushResult {
@@ -178,7 +169,7 @@ async function doFlush(): Promise<FlushResult> {
 
   for (const [sessionId, marks] of bySession) {
     try {
-      const result = await api.post<SyncResponse>(`/api/v1/sessions/${sessionId}/attendance`, {
+      const result = await api.post<AttendanceSyncResult>(`/api/v1/sessions/${sessionId}/attendance`, {
         entries: marks.map((mark) => ({
           playerProfileId: mark.playerProfileId,
           status: mark.status,

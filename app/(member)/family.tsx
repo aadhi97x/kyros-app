@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/api/client';
-import type { PlayerProfile } from '@/api/types';
+import type { PlayerCreated, PlayerProfile } from '@/api/types';
 import { useSession } from '@/state/session';
 import { Badge, Button, Card, ErrorState, Loading } from '@/ui/components';
 import { colors, s, spacing } from '@/ui/theme';
@@ -30,7 +30,7 @@ export default function FamilyScreen() {
 
   const create = useMutation({
     mutationFn: () =>
-      api.post<{ id: string; requiresConsent: boolean }>('/api/v1/players', {
+      api.post<PlayerCreated>('/api/v1/players', {
         fullName: name,
         dateOfBirth: dob,
       }),

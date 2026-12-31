@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -24,6 +23,31 @@ jobs:
       - run: npx eslint .
 
       - run: npm test
+
+  # Compares src/api/contract.ts with the original in kyros-web. That repository
+  # is private, so this needs a read-only token for it, saved as the
+  # KYROS_WEB_READ_TOKEN secret. Without one the comparison is skipped.
+  contract:
+    runs-on: ubuntu-latest
+    env:
+      KYROS_WEB_READ_TOKEN: ${{ secrets.KYROS_WEB_READ_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - if: env.KYROS_WEB_READ_TOKEN == ''
+        run: echo "::notice::KYROS_WEB_READ_TOKEN is not set, so the API contract was not compared with kyros-web."
+
+      - if: env.KYROS_WEB_READ_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: aadhi97x/kyros-web
+          token: ${{ env.KYROS_WEB_READ_TOKEN }}
+          path: kyros-web
+
+      - if: env.KYROS_WEB_READ_TOKEN != ''
+        run: npm run contract:check
+        env:
+          KYROS_WEB_DIR: kyros-web
 
   # Guards against a secret or a signing identity reaching the history. Cheap,
   # and the alternative is revoking credentials under pressure.
