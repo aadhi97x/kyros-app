@@ -44,7 +44,10 @@ export default function SignUpScreen() {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: spacing.xl }]}>
+      <ScrollView
+        contentContainerStyle={[s.content, { paddingTop: spacing.xl }]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={s.h1}>Create your account</Text>
         <Text style={s.muted}>
           One account covers your whole family — you can add each player after this step. If a club

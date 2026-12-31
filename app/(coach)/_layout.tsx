@@ -13,6 +13,7 @@ function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
 export default function CoachLayout() {
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
@@ -43,6 +44,9 @@ export default function CoachLayout() {
           tabBarIcon: ({ focused }) => <TabIcon glyph="👤" focused={focused} />,
         }}
       />
+
+      {/* Opened from the tabs above, so they get no button of their own. */}
+      <Tabs.Screen name="session/[sessionId]" options={{ title: 'Session', href: null }} />
     </Tabs>
   );
 }

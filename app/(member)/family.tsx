@@ -55,7 +55,11 @@ export default function FamilyScreen() {
   }
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+    <ScrollView
+      style={s.screen}
+      contentContainerStyle={s.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={s.h1}>{account?.name}</Text>
       <Text style={s.muted}>{account?.phone}</Text>
 

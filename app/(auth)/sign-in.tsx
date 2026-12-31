@@ -53,7 +53,11 @@ export default function SignInScreen() {
       style={s.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: spacing.xxl }]}>
+      <ScrollView
+        contentContainerStyle={[s.content, { paddingTop: spacing.xxl }]}
+        // Without this, the first tap on the button only closes the keyboard.
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={s.h1}>Welcome back</Text>
         <Text style={s.muted}>Sign in with the phone number you registered with.</Text>
 

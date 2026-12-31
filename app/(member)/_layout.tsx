@@ -13,6 +13,7 @@ function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
 export default function MemberLayout() {
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
@@ -50,6 +51,13 @@ export default function MemberLayout() {
           tabBarIcon: ({ focused }) => <TabIcon glyph="👤" focused={focused} />,
         }}
       />
+
+      {/* Opened from the tabs above, so they get no button of their own. */}
+      <Tabs.Screen name="club/[clubId]" options={{ title: 'Club', href: null }} />
+      <Tabs.Screen name="enroll" options={{ title: 'Enrol', href: null }} />
+      <Tabs.Screen name="demo/[clubId]" options={{ title: 'Book a demo', href: null }} />
+      <Tabs.Screen name="consent/[playerId]" options={{ title: 'Consent', href: null }} />
+      <Tabs.Screen name="thread/[threadId]" options={{ title: 'Chat', href: null }} />
     </Tabs>
   );
 }
