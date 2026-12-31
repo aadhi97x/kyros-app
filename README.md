@@ -86,6 +86,17 @@ Spec 4.3: attendance must work with no connectivity, because Indian ground condi
 
 The flush runs on app start, on a 60-second timer while the app is open, when the Today screen mounts, and on pull-to-refresh. Flushes are serialised so a manual and an automatic one cannot double-post — though even if they did, the server would dedupe.
 
+## Building an APK
+
+`npm run apk` builds a signed APK on your own machine, with no Expo account. It needs JDK 17 and an Android SDK whose licences are accepted; Gradle downloads the rest, so the first build takes a while.
+
+| Variable | Value |
+|---|---|
+| `EXPO_PUBLIC_API_URL` | `https://` address of the API, built into the app |
+| `KYROS_KEYSTORE_DIR` | private folder outside the repository for the signing key, made on first use |
+
+The result is `dist/kyros.apk`. **Back up the key folder.** Android only installs an update over an existing app when both are signed with the same key.
+
 ## Security notes
 
 - Tokens live in the platform keystore (`expo-secure-store`), not AsyncStorage. The in-memory cache exists because the Android keystore round trip is genuinely slow.
