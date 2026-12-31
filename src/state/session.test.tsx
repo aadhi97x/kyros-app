@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create } from 'react-test-renderer';
 import type { AuthAccount } from '@/api/types';
 import { SessionProvider, useSession } from './session';
@@ -18,6 +19,9 @@ const coach: AuthAccount = {
   needsAccountType: false,
 };
 
+// No expiry timer, which would keep the test process waiting.
+const queries = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+
 /** Starts the app's session from whatever is stored on the phone. */
 async function launch() {
   let session!: ReturnType<typeof useSession>;
@@ -27,9 +31,11 @@ async function launch() {
   }
   await act(async () => {
     create(
-      <SessionProvider>
-        <Probe />
-      </SessionProvider>,
+      <QueryClientProvider client={queries}>
+        <SessionProvider>
+          <Probe />
+        </SessionProvider>
+      </QueryClientProvider>,
     );
   });
   return () => session;
@@ -50,7 +56,9 @@ it('remembers who is signed in after a restart, and forgets on sign-out', async 
   expect(restarted()).toMatchObject({ loading: false, isStaff: true, account: coach });
 
   jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+  queries.setQueryData(['players'], ['someone’s child']);
   await act(() => restarted().signOut());
+  expect(queries.getQueryData(['players'])).toBeUndefined();
   expect(mockStore.size).toBe(0);
   expect((await launch())()).toMatchObject({ loading: false, isStaff: false, account: null });
 });

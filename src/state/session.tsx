@@ -7,6 +7,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import {
   clearTokens,
@@ -79,6 +80,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setAccount(session.account);
   }, []);
 
+  const queryClient = useQueryClient();
+
   const signOut = useCallback(async () => {
     const tokens = await getTokens();
     if (tokens?.refreshToken) {
@@ -91,8 +94,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     }
     await clearTokens();
+    // The next person to sign in on this phone must not see this family's data.
+    queryClient.clear();
     setAccount(null);
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo<SessionValue>(
     () => ({
