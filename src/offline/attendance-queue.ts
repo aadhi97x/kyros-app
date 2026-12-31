@@ -69,6 +69,14 @@ async function readQueue(): Promise<QueuedMark[]> {
   }
 }
 
+const listeners = new Set<(pending: number) => void>();
+
+/** Calls back with the number of waiting marks after every change. */
+export function onQueueChange(listener: (pending: number) => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 let lastUpdate: Promise<unknown> = Promise.resolve();
 
 /**
@@ -80,6 +88,7 @@ function updateQueue(change: (queue: QueuedMark[]) => QueuedMark[]): Promise<Que
   const update = lastUpdate.then(async () => {
     const queue = change(await readQueue());
     await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    for (const listener of listeners) listener(queue.length);
     return queue;
   });
   // A failed write is reported to whoever asked for it, not to the next tap.

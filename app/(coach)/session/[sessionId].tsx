@@ -8,6 +8,7 @@ import type { AttendanceMark, CheckInResult, CoachSession } from '@/api/types';
 import {
   enqueueMark,
   flush,
+  onQueueChange,
   pendingForSession,
 } from '@/offline/attendance-queue';
 import { Button, Card, ErrorState, Loading, OfflineBanner } from '@/ui/components';
@@ -48,6 +49,9 @@ export default function SessionScreen() {
     // The roster barely changes mid-session; do not chew the radio for it.
     staleTime: 5 * 60_000,
   });
+
+  // A sync can also run from elsewhere in the app, so follow the queue itself.
+  useEffect(() => onQueueChange(setPendingTotal), []);
 
   // Load whatever this device already has queued for the session, then try to
   // drain it. The cancellation guard matters: a coach opening a session and

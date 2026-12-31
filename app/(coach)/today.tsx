@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import type { CoachSession } from '@/api/types';
-import { flush, pendingCount } from '@/offline/attendance-queue';
+import { flush, onQueueChange, pendingCount } from '@/offline/attendance-queue';
 import { Badge, Card, EmptyState, ErrorState, Loading, OfflineBanner } from '@/ui/components';
 import { colors, s } from '@/ui/theme';
 
@@ -15,6 +15,8 @@ import { colors, s } from '@/ui/theme';
  */
 export default function TodayScreen() {
   const [pending, setPending] = useState(0);
+
+  useEffect(() => onQueueChange(setPending), []);
 
   const query = useQuery({
     queryKey: ['coach-today'],

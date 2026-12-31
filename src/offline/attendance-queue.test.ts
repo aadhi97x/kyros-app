@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiError } from '@/api/client';
-import { enqueueMark, flush, pendingForSession, pendingMarks } from './attendance-queue';
+import {
+  enqueueMark,
+  flush,
+  onQueueChange,
+  pendingForSession,
+  pendingMarks,
+} from './attendance-queue';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -130,6 +136,17 @@ describe('attendance queue', () => {
   it('keeps every mark when several are tapped at once', async () => {
     await Promise.all(['p1', 'p2', 'p3'].map((player) => mark(player)));
     expect(await pendingMarks()).toHaveLength(3);
+  });
+
+  it('tells the screens when marks are waiting and when they have synced', async () => {
+    const seen: number[] = [];
+    const stop = onQueueChange((pending) => seen.push(pending));
+    const { clientMutationId } = await mark('p1');
+    post.mockResolvedValueOnce(answer([clientMutationId]));
+    await flush();
+    stop();
+    await mark('p2');
+    expect(seen).toEqual([1, 0]);
   });
 
   it('shares one flush between callers', async () => {
