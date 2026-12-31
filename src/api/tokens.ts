@@ -12,9 +12,11 @@
 
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import type { AuthAccount } from './types';
 
 const ACCESS_KEY = 'kyros.accessToken';
 const REFRESH_KEY = 'kyros.refreshToken';
+const ACCOUNT_KEY = 'kyros.account';
 
 export interface Tokens {
   accessToken: string;
@@ -67,7 +69,25 @@ export async function setTokens(tokens: Tokens): Promise<void> {
 
 export async function clearTokens(): Promise<void> {
   cached = null;
-  await Promise.all([drop(ACCESS_KEY), drop(REFRESH_KEY)]);
+  await Promise.all([drop(ACCESS_KEY), drop(REFRESH_KEY), drop(ACCOUNT_KEY)]);
+}
+
+/**
+ * Who the tokens belong to, so the app opens on the right side of the product
+ * after a restart even with no signal. The server still decides what the
+ * account may do.
+ */
+export async function setStoredAccount(account: AuthAccount): Promise<void> {
+  await put(ACCOUNT_KEY, JSON.stringify(account));
+}
+
+export async function getStoredAccount(): Promise<AuthAccount | null> {
+  const raw = await read(ACCOUNT_KEY);
+  try {
+    return raw ? (JSON.parse(raw) as AuthAccount) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function isSignedIn(): Promise<boolean> {

@@ -8,7 +8,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
-import { clearTokens, getTokens, setTokens } from '@/api/tokens';
+import {
+  clearTokens,
+  getStoredAccount,
+  getTokens,
+  setStoredAccount,
+  setTokens,
+} from '@/api/tokens';
 import type { AuthAccount, AuthSession, MyClub } from '@/api/types';
 
 interface SessionValue {
@@ -54,11 +60,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     (async () => {
-      const tokens = await getTokens();
+      // Without tokens there is nobody to restore.
+      const stored = (await getTokens()) ? await getStoredAccount() : null;
       if (!cancelled) {
-        // The stored account snapshot is rehydrated on sign-in; without tokens
-        // there is nobody to restore.
-        if (!tokens) setAccount(null);
+        setAccount(stored);
         setLoading(false);
       }
     })();
@@ -70,6 +75,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = useCallback(async (session: AuthSession) => {
     await setTokens({ accessToken: session.accessToken, refreshToken: session.refreshToken });
+    await setStoredAccount(session.account);
     setAccount(session.account);
   }, []);
 
