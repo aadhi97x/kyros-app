@@ -13,6 +13,9 @@
  *      `recordedAtDevice` (when the tap actually happened, not when it synced).
  *   3. `flush()` posts the whole queue per session and drops exactly the items
  *      the server acknowledged.
+ *   4. Marks can be tapped while a flush is waiting on the network, so nothing
+ *      writes back a queue it read earlier. Every change goes through
+ *      `updateQueue()`, one at a time, on what is stored at that moment.
  *
  * The subtle part is step 3. The response to a sync is precisely what a bad
  * connection loses, so the client WILL re-send items the server already stored.
@@ -66,8 +69,22 @@ async function readQueue(): Promise<QueuedMark[]> {
   }
 }
 
-async function writeQueue(queue: QueuedMark[]): Promise<void> {
-  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+let lastUpdate: Promise<unknown> = Promise.resolve();
+
+/**
+ * The only way to change the queue. Updates run one after another, each on the
+ * latest stored queue, so none can overwrite another. Never await the network
+ * inside `change`: taps wait their turn behind it.
+ */
+function updateQueue(change: (queue: QueuedMark[]) => QueuedMark[]): Promise<QueuedMark[]> {
+  const update = lastUpdate.then(async () => {
+    const queue = change(await readQueue());
+    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    return queue;
+  });
+  // A failed write is reported to whoever asked for it, not to the next tap.
+  lastUpdate = update.catch(() => undefined);
+  return update;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,13 +103,6 @@ export async function enqueueMark(params: {
   playerProfileId: string;
   status: AttendanceMark;
 }): Promise<QueuedMark> {
-  const queue = await readQueue();
-
-  const existingIndex = queue.findIndex(
-    (item) =>
-      item.sessionId === params.sessionId && item.playerProfileId === params.playerProfileId,
-  );
-
   const mark: QueuedMark = {
     // A fresh id per tap: the correction is a genuinely new mutation, and
     // reusing the old id would let the server dedupe it away as a replay.
@@ -104,13 +114,15 @@ export async function enqueueMark(params: {
     attempts: 0,
   };
 
-  if (existingIndex >= 0) {
-    queue[existingIndex] = mark;
-  } else {
-    queue.push(mark);
-  }
-
-  await writeQueue(queue);
+  await updateQueue((queue) => {
+    const existingIndex = queue.findIndex(
+      (item) =>
+        item.sessionId === params.sessionId && item.playerProfileId === params.playerProfileId,
+    );
+    return existingIndex >= 0
+      ? queue.map((item, index) => (index === existingIndex ? mark : item))
+      : [...queue, mark];
+  });
   return mark;
 }
 
@@ -163,7 +175,8 @@ async function doFlush(): Promise<FlushResult> {
 
   const acknowledged = new Set<string>();
   const rejected: FlushResult['rejected'] = [];
-  const failedIds = new Set<string>();
+  /** Why each mark that was sent is still here. */
+  const failures = new Map<string, string>();
   let offline = false;
   let synced = 0;
 
@@ -178,6 +191,9 @@ async function doFlush(): Promise<FlushResult> {
         })),
       });
 
+      for (const { clientMutationId } of marks) {
+        failures.set(clientMutationId, 'The server could not save this mark.');
+      }
       for (const id of result.acknowledgedMutationIds) acknowledged.add(id);
       rejected.push(...result.rejected);
       synced += result.applied + result.duplicates + result.superseded;
@@ -193,21 +209,23 @@ async function doFlush(): Promise<FlushResult> {
       // change) keeps the marks queued but counts the attempt, so the UI can
       // eventually tell the coach something is genuinely wrong.
       const message = error instanceof Error ? error.message : 'Sync failed.';
-      for (const mark of marks) {
-        failedIds.add(mark.clientMutationId);
-        mark.attempts += 1;
-        mark.lastError = message;
-      }
+      for (const { clientMutationId } of marks) failures.set(clientMutationId, message);
     }
   }
 
-  const remaining = queue.filter((mark) => !acknowledged.has(mark.clientMutationId));
-  await writeQueue(remaining);
+  const remaining = await updateQueue((current) =>
+    current
+      .filter((mark) => !acknowledged.has(mark.clientMutationId))
+      .map((mark) => {
+        const lastError = failures.get(mark.clientMutationId);
+        return lastError ? { ...mark, attempts: mark.attempts + 1, lastError } : mark;
+      }),
+  );
 
   return { synced, rejected, remaining: remaining.length, offline };
 }
 
 /** Development affordance — never wire this to a user-facing button. */
 export async function clearQueue(): Promise<void> {
-  await AsyncStorage.removeItem(QUEUE_KEY);
+  await updateQueue(() => []);
 }

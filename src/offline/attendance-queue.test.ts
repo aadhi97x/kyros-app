@@ -69,12 +69,12 @@ describe('attendance queue', () => {
     expect(result.remaining).toBe(0);
   });
 
-  it('keeps marks the server did not acknowledge', async () => {
+  it('keeps marks the server did not acknowledge and counts the attempt', async () => {
     const a = await mark('p1');
     const b = await mark('p2');
     post.mockResolvedValueOnce(answer([a.clientMutationId]));
     await flush();
-    expect(await pendingMarks()).toEqual([b]);
+    expect(await pendingMarks()).toEqual([{ ...b, attempts: 1, lastError: expect.any(String) }]);
   });
 
   it('keeps everything and stops at the first session when offline', async () => {
@@ -91,6 +91,45 @@ describe('attendance queue', () => {
     post.mockRejectedValueOnce(new ApiError('INTERNAL', 'Broken.', 500));
     expect(await flush()).toMatchObject({ remaining: 1, offline: false });
     expect((await pendingMarks())[0]).toMatchObject({ attempts: 1, lastError: 'Broken.' });
+  });
+
+  it('keeps a mark tapped while a sync is running', async () => {
+    const first = await mark('p1');
+    let tapped: unknown;
+    post.mockImplementationOnce(async () => {
+      tapped = await mark('p2');
+      return answer([first.clientMutationId]);
+    });
+    expect(await flush()).toMatchObject({ synced: 1, remaining: 1 });
+    expect(await pendingMarks()).toEqual([tapped]);
+  });
+
+  it('keeps a correction tapped while the mark it replaces is syncing', async () => {
+    const first = await mark('p1');
+    post.mockImplementationOnce(async () => {
+      await enqueueMark({ sessionId: 's1', playerProfileId: 'p1', status: 'LATE' });
+      return answer([first.clientMutationId]);
+    });
+    await flush();
+    expect(await pendingForSession('s1')).toEqual(new Map([['p1', 'LATE']]));
+  });
+
+  it('keeps a mark tapped while a sync is failing', async () => {
+    await mark('p1');
+    post.mockImplementationOnce(async () => {
+      await mark('p2');
+      throw new ApiError('INTERNAL', 'Broken.', 500);
+    });
+    await flush();
+    expect((await pendingMarks()).map((item) => [item.playerProfileId, item.attempts])).toEqual([
+      ['p1', 1],
+      ['p2', 0],
+    ]);
+  });
+
+  it('keeps every mark when several are tapped at once', async () => {
+    await Promise.all(['p1', 'p2', 'p3'].map((player) => mark(player)));
+    expect(await pendingMarks()).toHaveLength(3);
   });
 
   it('shares one flush between callers', async () => {
