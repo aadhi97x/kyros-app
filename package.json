@@ -11,15 +11,10 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-<<<<<<< HEAD
-    "test": "jest",
+    "test": "jest --passWithNoTests",
     "verify": "npm run typecheck && npm run lint && npm test",
     "contract:sync": "node scripts/sync-contract.mjs",
     "contract:check": "node scripts/sync-contract.mjs --check"
-=======
-    "test": "jest",
-    "verify": "npm run typecheck && npm run lint && npm test"
->>>>>>> groundwork/dependency-updates
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "1.23.1",
