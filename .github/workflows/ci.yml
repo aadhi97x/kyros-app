@@ -24,6 +24,9 @@ jobs:
 
       - run: npm test
 
+      # The checks above pass even when the app cannot start, so bundle it too.
+      - run: npx expo export --platform android --output-dir dist
+
   # Compares src/api/contract.ts with the original in kyros-web. That repository
   # is private, so this needs a read-only token for it, saved as the
   # KYROS_WEB_READ_TOKEN secret. Without one the comparison is skipped.

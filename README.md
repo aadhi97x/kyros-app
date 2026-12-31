@@ -28,6 +28,8 @@ Set `EXPO_PUBLIC_API_URL` for where your device can reach the API:
 npx expo start
 ```
 
+Check your setup with `npm run verify`. The tests need neither a device nor the API.
+
 Sign in with a seeded account (see the kyros-web seed output). Password: `kyros-dev-2026`.
 
 - **+919800000010** — parent with two children; one has consent on file, one deliberately does not
@@ -90,6 +92,20 @@ The flush runs on app start, on a 60-second timer while the app is open, when th
 - Refresh tokens rotate on every use; the client deduplicates concurrent refreshes because the server treats reuse of a rotated token as a compromise and kills the whole session family.
 - **Nothing secret goes in `EXPO_PUBLIC_*`** — those values are baked into the JS bundle and readable by anyone with the APK. The Razorpay *key id* is publishable; the key secret stays on the server, always.
 - `EXPO_PUBLIC_DEV_TOOLS=true` enables OTP auto-fill from the dev-mode API. It must be `false` in any build that ships.
+
+## Known advisories
+
+`npm audit` still reports packages that Expo SDK 52 pins. Moving to a newer Expo SDK is the fix. Until then, none of them handles data from outside in the running app:
+
+| Package | Severity | Why it stays |
+|---|---|---|
+| `tar` | critical | Used by the Expo command line to unpack templates and its cache on a developer's machine. The patched major version dropped the default export Expo calls. |
+| `decode-uri-component` | high | Comes with `query-string`. `expo-router` only calls `stringify`, which never decodes. |
+| `image-size` | high | Used by the bundler on the images in this repository. |
+| `parse5` (through `jsdom`) | high | Used by the test runner only. |
+| `glob`, `minimatch`, `uuid` | moderate | Used by the Expo build tools only. |
+
+Other packages in the report are listed because they depend on one of these.
 
 ## Scripts
 
