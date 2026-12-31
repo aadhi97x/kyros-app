@@ -9,7 +9,13 @@ import { colors, s, spacing } from '@/ui/theme';
 
 export default function VerifyScreen() {
   const { signIn } = useSession();
-  const params = useLocalSearchParams<{ phone: string; purpose?: string; devCode?: string }>();
+  const params = useLocalSearchParams<{
+    phone: string;
+    purpose?: string;
+    /** Ties the code to this sign-up, not to someone else's with our number. */
+    challengeId?: string;
+    devCode?: string;
+  }>();
   const [code, setCode] = useState(
     process.env.EXPO_PUBLIC_DEV_TOOLS === 'true' ? (params.devCode ?? '') : '',
   );
@@ -22,7 +28,12 @@ export default function VerifyScreen() {
     try {
       const session = await api.post<AuthSession>(
         '/api/v1/auth/verify',
-        { phone: params.phone, code, purpose: params.purpose ?? 'signup' },
+        {
+          phone: params.phone,
+          code,
+          purpose: params.purpose ?? 'signup',
+          challengeId: params.challengeId,
+        },
         true,
       );
 

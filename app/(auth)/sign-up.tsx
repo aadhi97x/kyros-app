@@ -29,6 +29,7 @@ export default function SignUpScreen() {
         params: {
           phone,
           purpose: result.requiresClaim ? 'claim' : 'signup',
+          challengeId: result.otp.challengeId,
           // Dev-mode convenience: the API returns the code so the emulator
           // flow needs no SMS. Absent entirely in production.
           devCode: result.otp.devCode ?? '',

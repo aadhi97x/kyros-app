@@ -25,7 +25,15 @@ export default function SignInScreen() {
       );
 
       if ('requiresVerification' in result) {
-        router.push({ pathname: '/(auth)/verify', params: { phone, purpose: 'signup' } });
+        router.push({
+          pathname: '/(auth)/verify',
+          params: {
+            phone,
+            purpose: 'signup',
+            challengeId: result.challengeId,
+            devCode: result.devCode ?? '',
+          },
+        });
         return;
       }
 
