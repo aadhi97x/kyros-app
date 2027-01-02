@@ -1,33 +1,67 @@
-import { StyleSheet } from 'react-native';
+import { Appearance, StyleSheet } from 'react-native';
 
-export const colors = {
-  bg: '#0b1220',
-  surface: '#141d2e',
-  surfaceAlt: '#1c2740',
-  border: '#25334d',
-  text: '#e8eefc',
-  textMuted: '#93a3bd',
-  accent: '#22c55e',
-  accentDark: '#16a34a',
-  warn: '#f59e0b',
-  danger: '#ef4444',
-  info: '#38bdf8',
-} as const;
+const light = {
+  bg: '#f6f8f6',
+  surface: '#ffffff',
+  surfaceAlt: '#eef2ef',
+  border: '#dbe3dd',
+  text: '#10201a',
+  textMuted: '#5a6b62',
+  accent: '#15803d',
+  onAccent: '#ffffff',
+  accentText: '#15803d',
+  goodBg: '#dcfce7',
+  good: '#166534',
+  warnBg: '#fef3c7',
+  warn: '#92400e',
+  badBg: '#fee2e2',
+  bad: '#b91c1c',
+};
 
-export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  xxl: 32,
-} as const;
+const dark: typeof light = {
+  bg: '#0a120e',
+  surface: '#121d17',
+  surfaceAlt: '#1a2720',
+  border: '#26362d',
+  text: '#e6efe9',
+  textMuted: '#97a99f',
+  accent: '#15803d',
+  onAccent: '#ffffff',
+  accentText: '#4ade80',
+  goodBg: '#12361f',
+  good: '#86efac',
+  warnBg: '#3b2a0b',
+  warn: '#fcd34d',
+  badBg: '#401616',
+  bad: '#fca5a5',
+};
 
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
+/** The same colours as the web site. Follows the phone, read when the app starts. */
+export const isDark = Appearance.getColorScheme() === 'dark';
+export const colors = isDark ? dark : light;
+
+export type Tone = 'good' | 'warn' | 'bad' | 'plain';
+export const tones: Record<Tone, { background: string; text: string }> = {
+  good: { background: colors.goodBg, text: colors.good },
+  warn: { background: colors.warnBg, text: colors.warn },
+  bad: { background: colors.badBg, text: colors.bad },
+  plain: { background: colors.surfaceAlt, text: colors.textMuted },
+};
+
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+export const radius = { sm: 10, md: 14, pill: 999 } as const;
 
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.lg, gap: spacing.md },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.md,
+    paddingBottom: spacing.xxl * 2,
+    // In a browser on a computer.
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -36,20 +70,15 @@ export const s = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  h1: { color: colors.text, fontSize: 26, fontWeight: '700' },
-  h2: { color: colors.text, fontSize: 19, fontWeight: '600' },
-  h3: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  body: { color: colors.text, fontSize: 15, lineHeight: 21 },
-  muted: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  label: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
+  h1: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.4 },
+  h2: { color: colors.text, fontSize: 19, lineHeight: 25, fontWeight: '700' },
+  h3: { color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  body: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  muted: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  link: { color: colors.accentText, fontSize: 15, lineHeight: 22, fontWeight: '600' },
+  label: { color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '600', marginBottom: spacing.xs },
   input: {
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.sm,
@@ -59,63 +88,12 @@ export const s = StyleSheet.create({
     fontSize: 16,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
+  grow: { flex: 1 },
 });
-
-/** Status colour, shared by membership badges and enrollment steps. */
-export function statusColor(status: string): string {
-  switch (status) {
-    case 'ACTIVE':
-      return colors.accent;
-    case 'PAUSED':
-    case 'WAITLISTED':
-    case 'PENDING_APPROVAL':
-    case 'PENDING_PAYMENT':
-      return colors.warn;
-    case 'CANCELLED':
-    case 'EXPIRED':
-    case 'REJECTED':
-      return colors.danger;
-    default:
-      return colors.info;
-  }
-}
-
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-export function formatDay(dayOfWeek: number): string {
-  return DAYS[dayOfWeek] ?? '';
-}
-
-/** Minutes from midnight → "4:30 pm". */
-export function formatMinute(minute: number): string {
-  const hours24 = Math.floor(minute / 60);
-  const minutes = minute % 60;
-  const period = hours24 >= 12 ? 'pm' : 'am';
-  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-  return `${hours12}:${String(minutes).padStart(2, '0')} ${period}`;
-}
-
-export function formatSchedule(
-  schedule: Array<{ dayOfWeek: number; startMinute: number; endMinute: number }>,
-): string {
-  if (schedule.length === 0) return 'Schedule to be confirmed';
-  const days = schedule.map((slot) => formatDay(slot.dayOfWeek)).join(', ');
-  const first = schedule[0];
-  return first ? `${days} · ${formatMinute(first.startMinute)}` : days;
-}
-
-/** Paise → "₹2,500". Money is integer paise everywhere; never format from floats. */
-export function formatInr(paise: number | null | undefined): string {
-  if (paise === null || paise === undefined) return '—';
-  const rupees = paise / 100;
-  return `₹${rupees.toLocaleString('en-IN', {
-    minimumFractionDigits: rupees % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
-}

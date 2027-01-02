@@ -1,69 +1,100 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { AppState, Platform, View } from 'react-native';
+import { router, Stack, useGlobalSearchParams, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import * as Network from 'expo-network';
-import { SessionProvider } from '@/state/session';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SessionProvider, useSession } from '@/state/session';
 import { flush } from '@/offline/attendance-queue';
-import { colors } from '@/ui/theme';
+import { LinkText } from '@/ui/components';
+import { colors, isDark, spacing } from '@/ui/theme';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Indian ground conditions: assume a poor connection and do not thrash it.
-      retry: 2,
-      staleTime: 30_000,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000 } } });
+
+/** Open to somebody who has not signed in: links to them are shared. */
+const OPEN = ['(auth)', 'club', 'turf', undefined];
+
+/** Sends people who are not signed in to sign in, and then back to where they were going. */
+function Gate({ children }: { children: React.ReactNode }) {
+  const { account, loading } = useSession();
+  const segments = useSegments();
+  const path = usePathname();
+  const params = useGlobalSearchParams();
+  const closed = !loading && !account && !OPEN.includes(segments[0]);
+
+  useEffect(() => {
+    if (!closed) return;
+    const query = new URLSearchParams(
+      Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !path.includes(entry[1])),
+    ).toString();
+    // The address can change a moment before the account arrives, right after
+    // signing in, and that must not send the person back.
+    const timer = setTimeout(
+      () => router.replace({ pathname: '/(auth)/sign-in', params: { next: query ? `${path}?${query}` : path } }),
+      50,
+    );
+    return () => clearTimeout(timer);
+    // Only when it closes: the address changes while leaving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closed]);
+
+  return <>{children}</>;
+}
 
 export default function RootLayout() {
-  // Drain the offline attendance queue whenever the device regains a
-  // connection. The queue itself is idempotent, so an over-eager flush is
-  // harmless; a missed one would leave a coach's marks stranded.
+  // Sends waiting attendance marks whenever there may be a signal again. Sending
+  // twice is harmless, because the server knows each mark by its id.
   useEffect(() => {
-    let cancelled = false;
-
-    const attempt = async () => {
-      if (cancelled) return;
-      try {
-        const state = await Network.getNetworkStateAsync();
-        if (state.isConnected && state.isInternetReachable !== false) {
-          await flush();
-        }
-      } catch {
-        // Nothing useful to do — the next tick will try again.
-      }
-    };
-
-    void attempt();
-    const timer = setInterval(attempt, 60_000);
-
+    const send = () =>
+      void flush()
+        .then(async ({ synced }) => {
+          if (synced > 0) await queryClient.invalidateQueries();
+        })
+        .catch(() => undefined);
+    send();
+    const timer = setInterval(send, 60_000);
+    const state = AppState.addEventListener('change', (next) => {
+      focusManager.setFocused(next === 'active');
+      if (next === 'active') send();
+    });
     return () => {
-      cancelled = true;
       clearInterval(timer);
+      state.remove();
     };
   }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.bg },
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: '600' },
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(member)" options={{ headerShown: false }} />
-          <Stack.Screen name="(coach)" options={{ headerShown: false }} />
-        </Stack>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <Gate>
+          <Stack
+            screenOptions={({ navigation }) => ({
+              headerStyle: { backgroundColor: colors.bg },
+              headerTintColor: colors.text,
+              headerTitleStyle: { fontWeight: '700' },
+              headerShadowVisible: false,
+              headerBackButtonDisplayMode: 'minimal',
+              contentStyle: { backgroundColor: colors.bg },
+              title: '',
+              // Opened from a link there is nothing to go back to.
+              headerLeft: navigation.canGoBack() ? undefined : Home,
+            })}
+          >
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="(member)" options={{ headerShown: false }} />
+            <Stack.Screen name="(coach)" options={{ headerShown: false }} />
+          </Stack>
+        </Gate>
       </SessionProvider>
     </QueryClientProvider>
+  );
+}
+
+function Home() {
+  return (
+    <View style={{ paddingHorizontal: Platform.OS === 'web' ? spacing.lg : 0 }}>
+      <LinkText onPress={() => router.replace('/')}>Home</LinkText>
+    </View>
   );
 }

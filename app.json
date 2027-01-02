@@ -2,39 +2,42 @@
   "expo": {
     "name": "Kyros",
     "slug": "kyros-app",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "kyros",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#0f172a"
-    },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "in.kyros.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Kyros checks that coaches are at the training centre when they check in, and shows you clubs near you.",
-        "NSCameraUsageDescription": "Add a photo to a player profile.",
-        "NSPhotoLibraryUsageDescription": "Choose a photo for a player profile."
+        "NSLocationWhenInUseUsageDescription": "Kyros checks that coaches are at the training centre when they check in, and shows you clubs near you."
       }
     },
     "android": {
       "package": "in.kyros.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a"
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#15803d"
       },
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.CAMERA"
       ]
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -44,6 +47,26 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Kyros confirms coaches are at the centre when they check in."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 120,
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "image": "./assets/splash.png",
+            "backgroundColor": "#0c0f0d"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo for a player or a payment.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
@@ -52,6 +75,7 @@
     "extra": {
       "router": {},
       "eas": {}
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }

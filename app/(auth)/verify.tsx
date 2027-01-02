@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { api, ApiError } from '@/api/client';
+import { Text } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { api } from '@/api/client';
+import { useAction } from '@/api/use';
 import type { AuthSession, OtpChallenge } from '@/api/types';
+import { afterSignIn } from '@/state/after-sign-in';
 import { useSession } from '@/state/session';
-import { Button } from '@/ui/components';
-import { colors, s, spacing } from '@/ui/theme';
+import { Button, Field, Notice, Problem, Screen } from '@/ui/components';
+import { s } from '@/ui/theme';
+
+const fillIn = (code?: string) => (process.env.EXPO_PUBLIC_DEV_TOOLS === 'true' ? (code ?? '') : '');
 
 export default function VerifyScreen() {
   const { signIn } = useSession();
@@ -15,77 +19,49 @@ export default function VerifyScreen() {
     /** Ties the code to this sign-up, not to someone else's with our number. */
     challengeId?: string;
     devCode?: string;
+    next?: string;
   }>();
   // Each new code comes with its own id, and only that pair works.
   const [challengeId, setChallengeId] = useState(params.challengeId);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [code, setCode] = useState(
-    process.env.EXPO_PUBLIC_DEV_TOOLS === 'true' ? (params.devCode ?? '') : '',
-  );
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState(fillIn(params.devCode));
 
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
+  const verify = useAction(
+    async () => {
       const session = await api.post<AuthSession>(
         '/api/v1/auth/verify',
-        {
-          phone: params.phone,
-          code,
-          purpose: params.purpose ?? 'signup',
-          challengeId,
-        },
+        { phone: params.phone, code, purpose: params.purpose ?? 'signup', challengeId },
         true,
       );
-
       await signIn(session);
-      router.replace(session.account.needsAccountType ? '/(auth)/account-type' : '/');
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Verification failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const resend = async () => {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const next = await api.post<OtpChallenge>('/api/v1/auth/resend', { challengeId }, true);
-      setChallengeId(next.challengeId);
-      setCode(process.env.EXPO_PUBLIC_DEV_TOOLS === 'true' ? (next.devCode ?? '') : '');
-      setNotice('We sent a new code. The earlier one no longer works.');
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not resend the code.');
-    } finally {
-      setBusy(false);
-    }
-  };
+      return session;
+    },
+    ({ account }) => afterSignIn(account, params.next),
+  );
+  const resend = useAction(
+    () => api.post<OtpChallenge>('/api/v1/auth/resend', { challengeId }, true),
+    (sent) => {
+      setChallengeId(sent.challengeId);
+      setCode(fillIn(sent.devCode));
+    },
+  );
 
   return (
-    <View style={[s.screen, s.content, { paddingTop: spacing.xxl }]}>
+    <Screen>
       <Text style={s.h1}>Enter the code</Text>
-      <Text style={s.muted}>We sent a 6-digit code to {params.phone}.</Text>
-
-      <TextInput
-        style={[s.input, { fontSize: 24, letterSpacing: 8, textAlign: 'center' }]}
+      <Text style={s.body}>We sent six digits to {params.phone}.</Text>
+      <Field
+        label="Code"
         value={code}
         onChangeText={setCode}
         keyboardType="number-pad"
         maxLength={6}
         autoComplete="sms-otp"
-        editable={!busy}
-        onSubmitEditing={submit}
+        style={{ fontSize: 26, letterSpacing: 6, textAlign: 'center' }}
       />
-
-      {notice && <Text style={s.muted}>{notice}</Text>}
-      {error && <Text style={{ color: colors.danger, fontSize: 14 }}>{error}</Text>}
-
-      <Button label="Verify" onPress={submit} loading={busy} disabled={code.length !== 6} />
-      <Button label="Resend code" variant="ghost" onPress={resend} disabled={busy} />
-    </View>
+      {resend.result && <Notice tone="plain">A new code is on its way. The earlier one no longer works.</Notice>}
+      <Problem>{verify.error ?? resend.error}</Problem>
+      <Button label="Continue" onPress={() => verify.run()} loading={verify.busy} disabled={code.length !== 6} />
+      <Button label="Send a new code" variant="secondary" onPress={() => resend.run()} loading={resend.busy} disabled={verify.busy} />
+    </Screen>
   );
 }

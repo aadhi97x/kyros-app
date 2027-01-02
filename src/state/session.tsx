@@ -1,14 +1,10 @@
-/**
- * Session context.
- *
- * Holds who is signed in and which "side" of the product they see. Spec 1: the
- * owner and coach share one binary and the dashboard renders by role — the same
- * is true here for member vs coach.
- */
+/** Who is signed in, and whether they are looking at their club or their family. */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '@/api/client';
+import { forgetKept } from '@/api/use';
 import {
   clearTokens,
   getStoredAccount,
@@ -23,9 +19,16 @@ interface SessionValue {
   loading: boolean;
   signIn: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
-  /** Coaches and owners get the club-side tabs. */
+  /** Coaches and owners, who have a club side as well as their own. */
   isStaff: boolean;
+  /** The side the app opens on. */
+  side: Side;
+  /** Goes to the other side and opens there next time. */
+  setSide: (side: Side) => void;
 }
+
+export type Side = 'CLUB' | 'FAMILY';
+const SIDE_KEY = 'kyros.side';
 
 function isStaff(account: AuthAccount | null): boolean {
   if (!account) return false;
@@ -39,6 +42,7 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<AuthAccount | null>(null);
   const [loading, setLoading] = useState(true);
+  const [chosen, setChosen] = useState<Side | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +50,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       // Without tokens there is nobody to restore.
       const stored = (await getTokens()) ? await getStoredAccount() : null;
+      const side = await AsyncStorage.getItem(SIDE_KEY).catch(() => null);
       if (!cancelled) {
+        setChosen(side === 'CLUB' || side === 'FAMILY' ? side : null);
         setAccount(stored);
         setLoading(false);
       }
@@ -90,10 +96,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     }
     await clearTokens();
+    await Promise.all([forgetKept(), AsyncStorage.removeItem(SIDE_KEY)]).catch(() => undefined);
+    setChosen(null);
     // The next person to sign in on this phone must not see this family's data.
     queryClient.clear();
     setAccount(null);
   }, [queryClient]);
+
+  const setSide = useCallback((side: Side) => {
+    setChosen(side);
+    void AsyncStorage.setItem(SIDE_KEY, side).catch(() => undefined);
+  }, []);
 
   const value = useMemo<SessionValue>(
     () => ({
@@ -102,8 +115,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       signIn,
       signOut,
       isStaff: isStaff(account),
+      side: isStaff(account) ? (chosen ?? 'CLUB') : 'FAMILY',
+      setSide,
     }),
-    [account, loading, signIn, signOut],
+    [account, loading, signIn, signOut, chosen, setSide],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

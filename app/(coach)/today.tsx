@@ -1,104 +1,121 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/api/client';
-import type { CoachSession } from '@/api/types';
-import { flush, onQueueChange, pendingCount } from '@/offline/attendance-queue';
-import { Badge, Card, EmptyState, ErrorState, Loading, OfflineBanner } from '@/ui/components';
-import { colors, s } from '@/ui/theme';
+import { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+import { router } from 'expo-router';
+import { useGet } from '@/api/use';
+import type { StaffDemo } from '@/api/types';
+import { forgetRefusedMarks, onQueueChange, pendingCount, refusedMarks, type RefusedMark } from '@/offline/attendance-queue';
+import { Button, Card, CardRow, Empty, Load, Notice, Row, Screen } from '@/ui/components';
+import { SessionRow } from '@/ui/session-row';
+import { useSessions } from '@/ui/sessions';
+import { s } from '@/ui/theme';
+import { day, dayKey, plural, time } from '@/ui/words';
 
-/**
- * Coach landing screen (spec 4.1): today's batches and timings at a glance.
- * The response includes full rosters, so the app can cache everything it needs
- * to mark attendance with no connectivity at all.
- */
 export default function TodayScreen() {
-  const [pending, setPending] = useState(0);
+  const sessions = useSessions();
+  const demos = useGet<StaffDemo[]>('/api/v1/coach/demos', { keep: true });
+  const [waiting, setWaiting] = useState(0);
+  const [refused, setRefused] = useState<RefusedMark[]>([]);
 
-  useEffect(() => onQueueChange(setPending), []);
-
-  const query = useQuery({
-    queryKey: ['coach-today'],
-    queryFn: () => api.get<CoachSession[]>('/api/v1/sessions/today'),
-  });
-
-  const refreshPending = useCallback(async () => {
-    setPending(await pendingCount());
+  useEffect(() => {
+    const look = () => void refusedMarks().then(setRefused);
+    look();
+    void pendingCount().then(setWaiting);
+    return onQueueChange((count) => {
+      setWaiting(count);
+      look();
+    });
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void refreshPending();
-    }, [refreshPending]),
-  );
-
-  // Try to drain the queue whenever this screen is mounted — it is the screen
-  // a coach returns to after a session, which is exactly when the connection
-  // tends to come back.
-  useEffect(() => {
-    void flush().then(refreshPending);
-  }, [refreshPending]);
-
-  if (query.isLoading) return <Loading label="Loading today’s sessions…" />;
-  if (query.isError) {
-    return (
-      <ErrorState message="Could not load sessions. Marks you make are still saved on the device." onRetry={() => query.refetch()} />
-    );
-  }
-
-  const sessions = query.data ?? [];
+  const now = new Date().toISOString();
+  const demosToday = (demos.data ?? []).filter((demo) => dayKey(demo.scheduledAt) === dayKey() && demo.status === 'CONFIRMED');
+  const toWrite = (demos.data ?? []).filter((demo) => demo.scheduledAt < now && !demo.feedbackRecorded && demo.status !== 'NO_SHOW');
 
   return (
-    <ScrollView
-      style={s.screen}
-      contentContainerStyle={s.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={query.isRefetching}
-          onRefresh={() => {
-            void flush().then(refreshPending);
-            void query.refetch();
-          }}
-          tintColor={colors.accent}
-        />
-      }
-    >
-      <OfflineBanner pending={pending} />
-
-      {sessions.length === 0 && (
-        <EmptyState title="No sessions today" body="Enjoy the rest day — tomorrow’s schedule will appear here." />
+    <Screen>
+      <Text style={s.h1}>{day(now)}</Text>
+      {waiting > 0 && <Notice>{`${plural(waiting, 'mark')} saved on this phone. They are sent when there is a signal.`}</Notice>}
+      {refused.length > 0 && (
+        <Card title={`${plural(refused.length, 'mark')} not accepted`}>
+          {refused.map((mark, index) => {
+            const session = sessions.data?.find(({ id }) => id === mark.sessionId);
+            const player = session?.roster.find(({ playerProfileId }) => playerProfileId === mark.playerProfileId);
+            return (
+              <Text key={index} style={s.body}>
+                {player?.fullName ?? 'A player'}
+                {session && `, ${session.batch.name} on ${day(session.startsAt)}`}: {mark.reason}
+              </Text>
+            );
+          })}
+          <Button
+            small
+            variant="secondary"
+            label="I have seen this"
+            onPress={() => void forgetRefusedMarks().then(() => setRefused([]))}
+          />
+        </Card>
       )}
 
-      {sessions.map((session) => {
-        const startsAt = new Date(session.startsAt);
-        const marked = session.roster.filter((entry) => entry.currentMark !== null).length;
+      <Load of={sessions}>
+        {(all) => {
+          const today = all.filter((session) => dayKey(session.startsAt) === dayKey());
+          const unmarked = all.filter(
+            (session) =>
+              dayKey(session.startsAt) < dayKey() &&
+              session.status !== 'CANCELLED' &&
+              !session.attendanceComplete &&
+              session.roster.some((player) => player.expected),
+          );
+          const next = all.find((session) => session.startsAt > now && dayKey(session.startsAt) > dayKey() && session.status !== 'CANCELLED');
+          return (
+            <>
+              <Card title="Training">
+                {today.length === 0 && <Empty>No training today.</Empty>}
+                {today.map((session) => (
+                  <SessionRow key={session.id} session={session} />
+                ))}
+              </Card>
+              {today.length === 0 && next && (
+                <Card title={`Next, ${day(next.startsAt)}`}>
+                  <SessionRow session={next} />
+                </Card>
+              )}
+              {unmarked.length > 0 && (
+                <Card title="Attendance still to mark">
+                  {unmarked.map((session) => (
+                    <Row
+                      key={session.id}
+                      title={session.batch.name}
+                      detail={`${day(session.startsAt)}, ${time(session.startsAt)}`}
+                      onPress={() => router.push({ pathname: '/session/[sessionId]', params: { sessionId: session.id } })}
+                    />
+                  ))}
+                </Card>
+              )}
+            </>
+          );
+        }}
+      </Load>
 
-        return (
-          <Pressable
-            key={session.id}
-            onPress={() => router.push(`/(coach)/session/${session.id}`)}
-          >
-            <Card>
-              <View style={s.rowBetween}>
-                <Text style={s.h3}>{session.batch.name}</Text>
-                <Badge
-                  label={session.attendanceComplete ? 'MARKED' : 'PENDING'}
-                  tone={session.attendanceComplete ? 'ACTIVE' : 'PENDING_PAYMENT'}
-                />
-              </View>
-              <Text style={s.muted}>
-                {startsAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} ·{' '}
-                {session.centre.name}
-              </Text>
-              {session.syllabusModule && <Text style={s.muted}>📘 {session.syllabusModule}</Text>}
-              <Text style={s.muted}>
-                {marked}/{session.roster.length} marked
-              </Text>
-            </Card>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+      {demosToday.map((demo) => (
+        <CardRow
+          key={demo.id}
+          title={`${time(demo.scheduledAt)}, demo for ${demo.player.fullName}`}
+          detail={demo.centreName}
+          onPress={() => router.push({ pathname: '/demo-notes/[demoId]', params: { demoId: demo.id } })}
+        />
+      ))}
+      {toWrite.length > 0 && (
+        <Card title="Demos to write up">
+          {toWrite.map((demo) => (
+            <Row
+              key={demo.id}
+              title={demo.player.fullName}
+              detail={day(demo.scheduledAt)}
+              onPress={() => router.push({ pathname: '/demo-notes/[demoId]', params: { demoId: demo.id } })}
+            />
+          ))}
+        </Card>
+      )}
+    </Screen>
   );
 }

@@ -9,10 +9,14 @@
  * Callers never see the envelope and never handle token expiry.
  */
 
+import { Platform } from 'react-native';
 import { getTokens, setTokens, clearTokens } from './tokens';
 import type { ApiErrorCode as ServerErrorCode, AuthTokens } from './types';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+/** In a browser the app is served by the same site as the API. */
+export const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL ||
+  (Platform.OS === 'web' && !__DEV__ ? globalThis.location.origin : 'http://localhost:3000');
 
 /** The server's error codes, plus one for never having reached it. */
 export type ApiErrorCode = ServerErrorCode | 'NETWORK';

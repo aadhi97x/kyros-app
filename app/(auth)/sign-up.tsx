@@ -1,126 +1,74 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
-import { api, ApiError } from '@/api/client';
+import { Text } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { api } from '@/api/client';
+import { useAction } from '@/api/use';
 import type { SignupResponse } from '@/api/types';
-import { Button } from '@/ui/components';
-import { colors, s, spacing } from '@/ui/theme';
+import { afterSignIn } from '@/state/after-sign-in';
+import { useSession } from '@/state/session';
+import { Button, Chips, Field, Problem, Screen } from '@/ui/components';
+import { openSite } from '@/ui/device';
+import { s } from '@/ui/theme';
+import { WHO } from './account-type';
 
 export default function SignUpScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { signIn } = useSession();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [who, setWho] = useState<string | null>(null);
 
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
+  const submit = useAction(
+    async () => {
       const result = await api.post<SignupResponse>(
         '/api/v1/auth/signup',
-        { name, phone, email: email || undefined, password },
+        { name: name.trim(), phone, password, ...(who ? { accountType: who } : {}) },
         true,
       );
-
+      if (result.session) await signIn(result.session);
+      return result;
+    },
+    ({ session, otp, requiresClaim }) => {
+      if (session) return afterSignIn(session.account, next);
       router.push({
         pathname: '/(auth)/verify',
         params: {
           phone,
-          purpose: result.requiresClaim ? 'claim' : 'signup',
-          challengeId: result.otp.challengeId,
-          // Dev-mode convenience: the API returns the code so the emulator
-          // flow needs no SMS. Absent entirely in production.
-          devCode: result.otp.devCode ?? '',
+          purpose: requiresClaim ? 'claim' : 'signup',
+          challengeId: otp?.challengeId ?? '',
+          devCode: otp?.devCode ?? '',
+          next: next ?? '',
         },
       });
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not create the account.');
-    } finally {
-      setBusy(false);
-    }
-  };
+    },
+  );
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={[s.content, { paddingTop: spacing.xl }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={s.h1}>Create your account</Text>
-        <Text style={s.muted}>
-          One account covers your whole family — you can add each player after this step. If a club
-          registered you at the ground, use the same number here to claim that account.
+    <Screen>
+      <Text style={s.h1}>Create an account</Text>
+      <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" autoCapitalize="words" maxLength={100} />
+      <Field label="Phone number" value={phone} onChangeText={setPhone} placeholder="98765 43210" keyboardType="phone-pad" autoComplete="tel" />
+      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" hint="At least 8 characters." />
+      <Chips label="Who plays?" options={WHO} value={who} onChange={setWho} />
+      <Problem>{submit.error}</Problem>
+      <Button
+        label="Create account"
+        onPress={() => submit.run()}
+        loading={submit.busy}
+        disabled={name.trim().length < 2 || !phone || password.length < 8 || !who}
+      />
+      <Text style={s.muted}>
+        By creating an account you accept the{' '}
+        <Text accessibilityRole="link" style={s.link} onPress={() => void openSite('/terms')}>
+          terms
+        </Text>{' '}
+        and have read the{' '}
+        <Text accessibilityRole="link" style={s.link} onPress={() => void openSite('/privacy')}>
+          privacy notice
         </Text>
-
-        <View style={{ gap: spacing.md, marginTop: spacing.lg }}>
-          <View>
-            <Text style={[s.label, { marginBottom: spacing.xs }]}>Your name</Text>
-            <TextInput
-              style={s.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="Full name"
-              placeholderTextColor={colors.textMuted}
-              autoComplete="name"
-              editable={!busy}
-            />
-          </View>
-
-          <View>
-            <Text style={[s.label, { marginBottom: spacing.xs }]}>Phone</Text>
-            <TextInput
-              style={s.input}
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="98765 43210"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              editable={!busy}
-            />
-          </View>
-
-          <View>
-            <Text style={[s.label, { marginBottom: spacing.xs }]}>Email (optional)</Text>
-            <TextInput
-              style={s.input}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              editable={!busy}
-            />
-          </View>
-
-          <View>
-            <Text style={[s.label, { marginBottom: spacing.xs }]}>Password</Text>
-            <TextInput
-              style={s.input}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="At least 8 characters"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoComplete="new-password"
-              editable={!busy}
-            />
-          </View>
-
-          {error && <Text style={{ color: colors.danger, fontSize: 14 }}>{error}</Text>}
-
-          <Button
-            label="Continue"
-            onPress={submit}
-            loading={busy}
-            disabled={!name || !phone || password.length < 8}
-          />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        .
+      </Text>
+    </Screen>
   );
 }

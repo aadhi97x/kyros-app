@@ -1,107 +1,66 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import { Link, router } from 'expo-router';
-import { api, ApiError } from '@/api/client';
+import { Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { api } from '@/api/client';
+import { useAction } from '@/api/use';
 import type { AuthSession, LoginNeedsVerification } from '@/api/types';
+import { afterSignIn } from '@/state/after-sign-in';
 import { useSession } from '@/state/session';
-import { Button } from '@/ui/components';
-import { colors, s, spacing } from '@/ui/theme';
+import { Button, Field, Fold, Problem, Screen } from '@/ui/components';
+import { Logo } from '@/ui/logo';
+import { s, spacing } from '@/ui/theme';
 
 export default function SignInScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const { signIn } = useSession();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await api.post<AuthSession | LoginNeedsVerification>(
-        '/api/v1/auth/login',
-        { phone, password },
-        true,
-      );
-
+  const submit = useAction(
+    async () => {
+      const result = await api.post<AuthSession | LoginNeedsVerification>('/api/v1/auth/login', { phone, password }, true);
+      if (!('requiresVerification' in result)) await signIn(result);
+      return result;
+    },
+    (result) => {
       if ('requiresVerification' in result) {
         router.push({
           pathname: '/(auth)/verify',
-          params: {
-            phone,
-            purpose: 'signup',
-            challengeId: result.challengeId,
-            devCode: result.devCode ?? '',
-          },
+          params: { phone, purpose: 'signup', challengeId: result.challengeId, devCode: result.devCode ?? '', next: next ?? '' },
         });
-        return;
+      } else {
+        afterSignIn(result.account, next);
       }
-
-      await signIn(result);
-      router.replace(
-        result.account.needsAccountType ? '/(auth)/account-type' : '/',
-      );
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not sign in.');
-    } finally {
-      setBusy(false);
-    }
-  };
+    },
+  );
 
   return (
-    <KeyboardAvoidingView
-      style={s.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={[s.content, { paddingTop: spacing.xxl }]}
-        // Without this, the first tap on the button only closes the keyboard.
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={s.h1}>Welcome back</Text>
-        <Text style={s.muted}>Sign in with the phone number you registered with.</Text>
-
-        <View style={{ gap: spacing.md, marginTop: spacing.lg }}>
-          <View>
-            <Text style={[s.label, { marginBottom: spacing.xs }]}>Phone</Text>
-            <TextInput
-              style={s.input}
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="98765 43210"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              editable={!busy}
-            />
-          </View>
-
-          <View>
-            <Text style={[s.label, { marginBottom: spacing.xs }]}>Password</Text>
-            <TextInput
-              style={s.input}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Your password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoComplete="current-password"
-              editable={!busy}
-              onSubmitEditing={submit}
-            />
-          </View>
-
-          {error && <Text style={{ color: colors.danger, fontSize: 14 }}>{error}</Text>}
-
-          <Button label="Sign in" onPress={submit} loading={busy} disabled={!phone || !password} />
-        </View>
-
-        <View style={{ marginTop: spacing.xl, alignItems: 'center' }}>
-          <Link href="/(auth)/sign-up" style={{ color: colors.accent, fontSize: 15 }}>
-            New here? Create an account
-          </Link>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <Screen>
+      <View style={{ gap: spacing.md, paddingVertical: spacing.lg }}>
+        <Logo />
+        <Text style={s.h1}>Sign in</Text>
+      </View>
+      <Field label="Phone number" value={phone} onChangeText={setPhone} placeholder="98765 43210" keyboardType="phone-pad" autoComplete="tel" />
+      <Field
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        onSubmitEditing={() => phone && password && submit.run()}
+      />
+      <Problem>{submit.error}</Problem>
+      <Button label="Sign in" onPress={() => submit.run()} loading={submit.busy} disabled={!phone || !password} />
+      <Button
+        label="Create an account"
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/(auth)/sign-up', params: next ? { next } : {} })}
+      />
+      <Fold label="Forgot your password?">
+        <Text style={s.body}>
+          Ask your club. They know you, and can have a link sent to your phone that lets you choose a new one.
+        </Text>
+      </Fold>
+    </Screen>
   );
 }

@@ -77,6 +77,24 @@ export function onQueueChange(listener: (pending: number) => void): () => void {
   return () => void listeners.delete(listener);
 }
 
+/** A mark the server will never take, such as one for a player who has left. */
+export interface RefusedMark {
+  sessionId: string;
+  playerProfileId: string;
+  reason: string;
+}
+const REFUSED_KEY = 'kyros.refusedMarks.v1';
+
+/** Kept until the coach has seen them, since a mark must never vanish silently. */
+export async function refusedMarks(): Promise<RefusedMark[]> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(REFUSED_KEY)) ?? '[]') as RefusedMark[];
+  } catch {
+    return [];
+  }
+}
+export const forgetRefusedMarks = () => AsyncStorage.removeItem(REFUSED_KEY);
+
 let lastUpdate: Promise<unknown> = Promise.resolve();
 
 /**
@@ -220,6 +238,14 @@ async function doFlush(): Promise<FlushResult> {
       const message = error instanceof Error ? error.message : 'Sync failed.';
       for (const { clientMutationId } of marks) failures.set(clientMutationId, message);
     }
+  }
+
+  if (rejected.length > 0) {
+    const refused = rejected.flatMap(({ clientMutationId, reason }) => {
+      const mark = queue.find((item) => item.clientMutationId === clientMutationId);
+      return mark ? [{ sessionId: mark.sessionId, playerProfileId: mark.playerProfileId, reason }] : [];
+    });
+    await AsyncStorage.setItem(REFUSED_KEY, JSON.stringify([...(await refusedMarks()), ...refused].slice(-50)));
   }
 
   const remaining = await updateQueue((current) =>

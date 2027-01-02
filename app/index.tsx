@@ -1,33 +1,11 @@
-import { useEffect } from 'react';
-import { View } from 'react-native';
-import { router } from 'expo-router';
-import { isSignedIn } from '@/api/tokens';
+import { Redirect } from 'expo-router';
 import { useSession } from '@/state/session';
 import { Loading } from '@/ui/components';
-import { s } from '@/ui/theme';
 
-/**
- * Entry gate. Sends the user to the right side of the product:
- * signed out → auth, coach/owner → coach tabs, everyone else → member tabs.
- */
+/** Opens the app on the side this person uses. */
 export default function Index() {
-  const { account, loading, isStaff } = useSession();
-
-  useEffect(() => {
-    if (loading) return;
-
-    (async () => {
-      if (!(await isSignedIn())) {
-        router.replace('/(auth)/sign-in');
-        return;
-      }
-      router.replace(isStaff ? '/(coach)/today' : '/(member)/discover');
-    })();
-  }, [loading, account, isStaff]);
-
-  return (
-    <View style={[s.screen, { justifyContent: 'center' }]}>
-      <Loading label="Kyros" />
-    </View>
-  );
+  const { account, loading, side } = useSession();
+  if (loading) return <Loading />;
+  if (!account) return <Redirect href="/(auth)/sign-in" />;
+  return <Redirect href={side === 'CLUB' ? '/(coach)/today' : '/(member)/home'} />;
 }
