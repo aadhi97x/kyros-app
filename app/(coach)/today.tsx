@@ -61,6 +61,7 @@ export default function TodayScreen() {
           const unmarked = all.filter(
             (session) =>
               dayKey(session.startsAt) < dayKey() &&
+              (!session.marksCloseAt || session.marksCloseAt > now) &&
               session.status !== 'CANCELLED' &&
               !session.attendanceComplete &&
               session.roster.some((player) => player.expected),

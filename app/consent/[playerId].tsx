@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { api, ApiError } from '@/api/client';
@@ -22,6 +23,12 @@ export default function ConsentScreen() {
   const path = `/api/v1/players/${playerId}/consent`;
   // While a code is waiting, the coach's entry of it shows here by itself.
   const consent = useGet<ConsentScreenData>(path, { every: 8_000 });
+  const agreed = consent.data?.status.satisfied;
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    // The club's half happens on another phone, and opens what was waiting for it.
+    if (agreed) void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== path });
+  }, [agreed, path, queryClient]);
   const player = useGet<PlayerDetail>(`/api/v1/players/${playerId}`);
 
   return (
@@ -30,7 +37,7 @@ export default function ConsentScreen() {
       <Load of={consent}>
         {(data) =>
           data.status.satisfied ? (
-            <Given path={path} data={data} />
+            <Given path={path} data={data} onward={Boolean(clubId)} />
           ) : data.waitingCheck ? (
             <ShowCode check={data.waitingCheck} path={path} data={data} clubId={clubId} />
           ) : (
@@ -187,13 +194,14 @@ function Online({ path, scopes }: { path: string; scopes: string[] }) {
   );
 }
 
-function Given({ path, data }: { path: string; data: ConsentScreenData }) {
+function Given({ path, data, onward }: { path: string; data: ConsentScreenData; onward: boolean }) {
   const withdraw = useAction((scopes?: string[]) => api.delete<{ message: string }>(path, scopes ? { scopes } : {}));
   const given = data.purposes.filter((purpose) => data.status.activeScopes.includes(purpose.scope));
   const refused = data.purposes.filter((purpose) => !data.status.activeScopes.includes(purpose.scope));
   return (
     <>
       <Notice tone="good">{`You gave your permission${data.status.grantedAt ? ` on ${date(data.status.grantedAt)}` : ''}.`}</Notice>
+      {onward && router.canGoBack() && <Button label="Continue" onPress={() => router.back()} />}
       <Problem>{withdraw.error}</Problem>
       {withdraw.result && <Notice tone="plain">{withdraw.result.message}</Notice>}
       {given.map((purpose) => (

@@ -7,7 +7,7 @@ import { useMe } from '@/ui/bell';
 import { Button, Card, CardRow, confirm, Empty, LinkText, Load, Problem, Row, Screen, Tag } from '@/ui/components';
 import { showOnMap } from '@/ui/device';
 import { s, spacing, type Tone } from '@/ui/theme';
-import { dayKey, inr, span, when } from '@/ui/words';
+import { dayKey, inr, span, time, when } from '@/ui/words';
 
 export default function HomeScreen() {
   const me = useMe();
@@ -64,6 +64,32 @@ export default function HomeScreen() {
           onPress={() => router.push({ pathname: '/consent/[playerId]', params: { playerId: player.id } })}
         />
       ))}
+
+      {(memberships.data?.joining ?? []).map((row) => (
+        <CardRow
+          key={row.clubId + row.playerId}
+          title={row.step === 'DEMO_DONE' ? `Next step at ${row.clubName}` : row.clubName}
+          detail={
+            row.step === 'WAITLIST'
+              ? `${row.playerName} is on the waitlist`
+              : row.step === 'DEMO_DONE'
+                ? `${row.playerName} has done the demo`
+                : `Demo for ${row.playerName}, ${when(row.at!)} at ${time(row.at!)}`
+          }
+          onPress={() => router.push({ pathname: '/join/[clubId]', params: { clubId: row.clubId, playerId: row.playerId } })}
+        />
+      ))}
+
+      {joined
+        .filter(({ membership }) => membership.status === 'PENDING_APPROVAL')
+        .map(({ player, membership }) => (
+          <CardRow
+            key={membership.id}
+            title={membership.club.name}
+            detail={`The club still has to say yes to ${player.fullName}`}
+            onPress={() => router.push({ pathname: '/membership/[membershipId]', params: { membershipId: membership.id } })}
+          />
+        ))}
 
       {owed.length > 0 && (
         <Card title="To pay">

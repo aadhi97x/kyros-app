@@ -3,6 +3,7 @@ import { api, ApiError } from '@/api/client';
 import {
   enqueueMark,
   flush,
+  refusedMarks,
   onQueueChange,
   pendingForSession,
   pendingMarks,
@@ -72,6 +73,8 @@ describe('attendance queue', () => {
     post.mockResolvedValueOnce(answer([clientMutationId], [clientMutationId]));
     const result = await flush();
     expect(result.rejected).toHaveLength(1);
+    // Kept until the coach has seen it.
+    expect(await refusedMarks()).toMatchObject([{ sessionId: 's1', reason: 'Not in batch' }]);
     expect(result.remaining).toBe(0);
   });
 

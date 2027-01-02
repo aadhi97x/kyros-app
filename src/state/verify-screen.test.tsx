@@ -18,6 +18,8 @@ const queries = new QueryClient({ defaultOptions: { mutations: { gcTime: Infinit
 const press = (screen: ReactTestRenderer, label: string) =>
   act(async () => {
     await screen.root.findAllByType(Button).find((button) => button.props.label === label)!.props.onPress();
+    // The answer reaches the screen a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
 it('verifies with the newest code after a resend', async () => {
@@ -42,4 +44,5 @@ it('verifies with the newest code after a resend', async () => {
     { phone: '9812345678', code: '123456', purpose: 'claim', challengeId: 'second' },
     true,
   );
+  act(() => screen.unmount());
 });

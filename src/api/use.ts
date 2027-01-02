@@ -1,6 +1,8 @@
 /** Reading from and writing to the API inside screens. */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
@@ -37,7 +39,7 @@ export function useGet<T>(
   path: string | null,
   options: { query?: Query; /** True, or a name for when the query changes by the day. */ keep?: boolean | string; every?: number } = {},
 ) {
-  return useQuery({
+  const query = useQuery({
     queryKey: [path, options.query ?? {}],
     queryFn: () =>
       options.keep
@@ -49,6 +51,18 @@ export function useGet<T>(
     networkMode: 'always',
     retry: (count, error) => count < 2 && error instanceof ApiError && error.isRetryable && !error.isOffline,
   });
+  // A screen left open underneath another catches up when somebody returns to it.
+  const { isStale, refetch } = query;
+  const due = useRef(false);
+  useEffect(() => {
+    due.current = path !== null && isStale;
+  }, [path, isStale]);
+  useFocusEffect(
+    useCallback(() => {
+      if (due.current) void refetch({ cancelRefetch: false });
+    }, [refetch]),
+  );
+  return query;
 }
 
 /** Does something, then loads what is on screen again. */

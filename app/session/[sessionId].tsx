@@ -149,6 +149,7 @@ function Attendance({ session }: { session: CoachSession }) {
     await send().catch(() => undefined);
   };
 
+  const closed = session.marksCloseAt !== null && session.marksCloseAt < new Date().toISOString();
   const markOf = (player: Player) => tapped.get(player.playerProfileId) ?? player.currentMark;
   const expected = session.roster.filter((player) => player.expected || markOf(player));
   const others = session.roster.filter((player) => !expected.includes(player));
@@ -164,7 +165,8 @@ function Attendance({ session }: { session: CoachSession }) {
             <Pressable
               key={value}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              accessibilityState={{ selected: on, disabled: closed }}
+              disabled={closed}
               accessibilityLabel={`${player.fullName}, ${MARKS[value]}`}
               onPress={() => void mark([player], value)}
               style={{
@@ -190,7 +192,8 @@ function Attendance({ session }: { session: CoachSession }) {
     <Card title={unmarked.length === 0 && expected.length > 0 ? 'Attendance, all marked' : 'Attendance'}>
       {waiting > 0 && <Notice>{`${plural(waiting, 'mark')} saved on this phone. They are sent when there is a signal.`}</Notice>}
       <Problem>{problem}</Problem>
-      {unmarked.length > 1 && (
+      {closed && <Text style={s.muted}>It is too late to change this. The club owner still can.</Text>}
+      {!closed && unmarked.length > 1 && (
         <Button
           small
           variant="secondary"
