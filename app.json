@@ -19,6 +19,7 @@
     },
     "android": {
       "package": "in.kyros.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
         "monochromeImage": "./assets/icon-foreground.png",
