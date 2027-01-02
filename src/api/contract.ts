@@ -90,7 +90,9 @@ export const authAccountSchema = z.object({
   id,
   name: z.string(),
   phone: z.string(),
+  /** The main role. Use `roles` to decide what to show. */
   role: accountRoleSchema,
+  roles: z.array(accountRoleSchema),
   type: accountTypeSchema,
   needsAccountType: z.boolean(),
 });
@@ -123,7 +125,7 @@ export const loginNeedsVerificationSchema = otpChallengeSchema.extend({
 });
 
 /** Answer to `useOtp: true`. */
-export const loginOtpSentSchema = otpChallengeSchema.partial().extend({
+export const loginOtpSentSchema = otpChallengeSchema.extend({
   otpSent: z.literal(true),
 });
 
@@ -138,7 +140,9 @@ export const accountSummarySchema = z.object({
   name: z.string(),
   email: z.string().nullable(),
   phone: z.string(),
+  /** The main role. Use `roles` to decide what to show. */
   role: accountRoleSchema,
+  roles: z.array(accountRoleSchema),
   type: accountTypeSchema,
 });
 
@@ -601,8 +605,10 @@ export const endpoints = {
   'POST /api/v1/auth/signup': signupResponseSchema,
   'POST /api/v1/auth/verify': authSessionSchema,
   'POST /api/v1/auth/login': loginResponseSchema,
+  'POST /api/v1/auth/resend': otpChallengeSchema,
   'POST /api/v1/auth/refresh': authTokensSchema,
   'DELETE /api/v1/auth/refresh': null,
+  'GET /api/v1/accounts/me': accountSummarySchema,
   'PATCH /api/v1/accounts/me': accountSummarySchema,
   'GET /api/v1/players': z.array(playerProfileSchema),
   'POST /api/v1/players': playerCreatedSchema,
@@ -637,6 +643,7 @@ export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 export type AuthAccount = z.infer<typeof authAccountSchema>;
 export type AuthTokens = z.infer<typeof authTokensSchema>;
 export type AuthSession = z.infer<typeof authSessionSchema>;
+export type AccountSummary = z.infer<typeof accountSummarySchema>;
 export type OtpChallenge = z.infer<typeof otpChallengeSchema>;
 export type SignupResponse = z.infer<typeof signupResponseSchema>;
 export type LoginNeedsVerification = z.infer<typeof loginNeedsVerificationSchema>;

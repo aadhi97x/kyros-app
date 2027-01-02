@@ -15,7 +15,7 @@ import { colors, s, spacing } from '@/ui/theme';
  * to find as the original grant.
  */
 export default function FamilyScreen() {
-  const { account, signOut } = useSession();
+  const { account, signOut, isStaff } = useSession();
   const queryClient = useQueryClient();
 
   const [adding, setAdding] = useState(false);
@@ -139,7 +139,14 @@ export default function FamilyScreen() {
         <Button label="Add a player" variant="secondary" onPress={() => setAdding(true)} />
       )}
 
-      <View style={{ marginTop: spacing.xl }}>
+      <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
+        {isStaff && (
+          <Button
+            label="Switch to club view"
+            variant="secondary"
+            onPress={() => router.replace('/(coach)/today')}
+          />
+        )}
         <Button
           label="Sign out"
           variant="ghost"

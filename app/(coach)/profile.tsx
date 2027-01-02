@@ -15,13 +15,18 @@ export default function CoachProfileScreen() {
       <Card>
         <Text style={s.h3}>Role</Text>
         <Text style={s.muted}>
-          {account?.role === 'CLUB_OWNER'
+          {account?.roles?.includes('CLUB_OWNER')
             ? 'Club owner — the full dashboard lives on the web at your club’s Kyros page.'
             : 'Coach — your sessions, attendance and batch chats are in this app.'}
         </Text>
       </Card>
 
-      <View style={{ marginTop: spacing.xl }}>
+      <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
+        <Button
+          label="Switch to family view"
+          variant="secondary"
+          onPress={() => router.replace('/(member)/discover')}
+        />
         <Button
           label="Sign out"
           variant="ghost"

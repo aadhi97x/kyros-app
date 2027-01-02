@@ -16,16 +16,22 @@ import {
   setStoredAccount,
   setTokens,
 } from '@/api/tokens';
-import type { AuthAccount, AuthSession, MyClub } from '@/api/types';
+import type { AccountSummary, AuthAccount, AuthSession } from '@/api/types';
 
 interface SessionValue {
   account: AuthAccount | null;
   loading: boolean;
   signIn: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
-  refreshAccount: () => Promise<void>;
   /** Coaches and owners get the club-side tabs. */
   isStaff: boolean;
+}
+
+function isStaff(account: AuthAccount | null): boolean {
+  if (!account) return false;
+  // Accounts stored by an earlier version of the app have only `role`.
+  const roles = account.roles ?? [account.role];
+  return roles.includes('COACH') || roles.includes('CLUB_OWNER');
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -33,29 +39,6 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<AuthAccount | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const refreshAccount = useCallback(async () => {
-    const tokens = await getTokens();
-    if (!tokens) {
-      setAccount(null);
-      return;
-    }
-
-    try {
-      // `/clubs` doubles as a cheap "who am I, and what can I administer"
-      // probe: it is authenticated, small, and tells us whether to show the
-      // club-side tabs.
-      const clubs = await api.get<MyClub[]>('/api/v1/clubs');
-      setAccount((previous) =>
-        previous
-          ? { ...previous, role: clubs.length > 0 ? previous.role : previous.role }
-          : previous,
-      );
-    } catch {
-      // A failure here should not sign anyone out — the client already retries
-      // token refresh, so this is most likely just no connection.
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,6 +49,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!cancelled) {
         setAccount(stored);
         setLoading(false);
+      }
+      if (!stored) return;
+
+      // Roles change while someone stays signed in: a parent starts coaching.
+      try {
+        const { name, role, roles, type } = await api.get<AccountSummary>('/api/v1/accounts/me');
+        const current = { ...stored, name, role, roles, type };
+        // Signed out, or in as someone else, while we waited.
+        if (cancelled || (await getStoredAccount())?.id !== stored.id) return;
+        await setStoredAccount(current);
+        setAccount(current);
+      } catch {
+        // Most likely no connection, which is no reason to sign anyone out.
       }
     })();
 
@@ -105,10 +101,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       loading,
       signIn,
       signOut,
-      refreshAccount,
-      isStaff: account?.role === 'COACH' || account?.role === 'CLUB_OWNER',
+      isStaff: isStaff(account),
     }),
-    [account, loading, signIn, signOut, refreshAccount],
+    [account, loading, signIn, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
