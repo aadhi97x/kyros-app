@@ -32,36 +32,36 @@ Check your setup with `npm run verify`. The tests need neither a device nor the 
 
 Sign in with a seeded account (see the kyros-web seed output). Password: `kyros-dev-2026`.
 
-- **+919800000010** — parent with two children; one has consent on file, one deliberately does not
-- **+919800000003** — coach with today's sessions and a full roster
+- **9800000010** is a parent of two; one child still needs permission
+- **9800000011** is an adult who pays per session
+- **9800000003** is a coach, **9800000001** the owner of the same club
 
 ---
 
-## What the app is, architecturally
+## How it is put together
 
-**The app renders; the server decides.** Spec 2.7 makes the enrollment flow a config-driven state machine — so the enroll screen asks `GET /api/v1/enrollment` "what step is this attempt on?" and renders exactly that step. It never infers the next screen. A club that requires demos, coach placement and approval produces a completely different sequence than a club with none of those, from the same code, with zero client-side branching on club identity.
+**The app shows; the server decides.** Joining a club depends on that club's settings, so `app/join/[clubId].tsx` asks `GET /api/v1/enrollment` which step comes next and shows that one. It never works out the next screen by itself.
 
 ```
 app/
-  (auth)/        sign-in, sign-up, OTP verify, parent-vs-player choice
-  (member)/
-    discover     catalog + filters (spec 2.4)
-    club/[id]    club & package detail; the CTA text comes from the club's config
-    enroll       THE adaptive flow — renders whatever step the server returns
-    consent/[id] per-purpose DPDP consent with identity verification
-    demo/[id]    demo slot booking
-    memberships  status badges, instalments, family wallet, per-club policies
-    chat + thread/[id]
-    family       player profiles, consent management, settings
-  (coach)/
-    today        today's sessions with cached rosters
-    session/[id] offline-first attendance + geofenced check-in
+  (auth)/          signing in and up
+  (member)/        home, clubs, turf, messages, family
+  (coach)/         today, schedule, batches, messages, more
+  club, turf       open to everybody, so that links can be shared
+  join, demo       joining a club, step by step
+  pay, payments    paying, and receipts
+  membership       pause, change package, leave
+  consent, player  a parent's permission; a player's page
+  session, squad   attendance; a player as the coach sees them
+  thread, news, account
 src/
-  api/           fetch client (auto token refresh), secure token storage, types
-  offline/       the attendance queue — see below
-  state/         session context
-  ui/            theme + shared components
+  api/             requests, token refresh, useGet and useAction
+  offline/         the attendance queue, see below
+  state/           who is signed in
+  ui/              colours, words, shared pieces
 ```
+
+`useGet(path, { keep: true })` keeps the last answer on the phone and shows it when there is no signal.
 
 ## API types
 
@@ -81,10 +81,14 @@ Spec 4.3: attendance must work with no connectivity, because Indian ground condi
 
 1. Every tap writes to AsyncStorage and returns. Nothing a coach does on the pitch waits on the network.
 2. Each mark carries a `clientMutationId` (idempotency key) and `recordedAtDevice` (when the tap happened, not when it synced).
-3. `flush()` posts the queue per session; the server's `acknowledgedMutationIds` says exactly which items to drop — **including rejected ones**, so a mark that can never succeed cannot block the queue forever.
+3. `flush()` posts the queue per session; the server's `acknowledgedMutationIds` says exactly which items to drop — **including rejected ones**, so a mark that can never succeed cannot block the queue forever. Refused marks stay on the Today screen until the coach has read why.
 4. Re-marking a player replaces the queued entry with a *new* mutation id: a correction is a new mutation, and reusing the old id would let the server dedupe it away as a replay.
 
-The flush runs on app start, on a 60-second timer while the app is open, when the Today screen mounts, and on pull-to-refresh. Flushes are serialised so a manual and an automatic one cannot double-post — though even if they did, the server would dedupe.
+The flush runs on app start, on a 60-second timer while the app is open, and after every tap. Flushes are serialised so a manual and an automatic one cannot double-post — though even if they did, the server would dedupe.
+
+## In a browser
+
+`npm run build:web` builds the app into `../kyros-web/public/app`, and the site serves it at `/app`. That is how people with an iPhone use it until there is an App Store release.
 
 ## Building an APK
 
@@ -125,6 +129,7 @@ Other packages in the report are listed because they depend on one of these.
 |---|---|
 | `npx expo start` | Development server (press `a` / `i` / `w` for a target) |
 | `npm run verify` | Typecheck + lint + tests |
+| `npm run build:web` | Build the app for the browser into kyros-web |
 | `npm run contract:sync` | Copy the API contract from kyros-web |
 | `npm run contract:check` | Fail if that copy is out of date |
 | `npx expo prebuild` | Generate native projects (`android/`, `ios/` are git-ignored; regenerate, don't commit) |
