@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, ApiError } from '@/api/client';
-import type { AuthSession } from '@/api/types';
+import type { AuthSession, OtpChallenge } from '@/api/types';
 import { useSession } from '@/state/session';
 import { Button } from '@/ui/components';
 import { colors, s, spacing } from '@/ui/theme';
@@ -16,6 +16,9 @@ export default function VerifyScreen() {
     challengeId?: string;
     devCode?: string;
   }>();
+  // Each new code comes with its own id, and only that pair works.
+  const [challengeId, setChallengeId] = useState(params.challengeId);
+  const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState(
     process.env.EXPO_PUBLIC_DEV_TOOLS === 'true' ? (params.devCode ?? '') : '',
   );
@@ -32,7 +35,7 @@ export default function VerifyScreen() {
           phone: params.phone,
           code,
           purpose: params.purpose ?? 'signup',
-          challengeId: params.challengeId,
+          challengeId,
         },
         true,
       );
@@ -47,12 +50,18 @@ export default function VerifyScreen() {
   };
 
   const resend = async () => {
+    setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      // Re-running signup for a pending account re-issues the OTP.
-      await api.post('/api/v1/auth/login', { phone: params.phone, useOtp: true }, true);
+      const next = await api.post<OtpChallenge>('/api/v1/auth/resend', { challengeId }, true);
+      setChallengeId(next.challengeId);
+      setCode(process.env.EXPO_PUBLIC_DEV_TOOLS === 'true' ? (next.devCode ?? '') : '');
+      setNotice('We sent a new code. The earlier one no longer works.');
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not resend the code.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -72,6 +81,7 @@ export default function VerifyScreen() {
         onSubmitEditing={submit}
       />
 
+      {notice && <Text style={s.muted}>{notice}</Text>}
       {error && <Text style={{ color: colors.danger, fontSize: 14 }}>{error}</Text>}
 
       <Button label="Verify" onPress={submit} loading={busy} disabled={code.length !== 6} />
